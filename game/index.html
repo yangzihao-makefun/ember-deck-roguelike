@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Ember Deck — a tiny roguelike deckbuilder</title>
+<style>body{margin:0;background:#160d12;color:#ffe9d6;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center}h1{margin:10px 0 2px;letter-spacing:2px}.sub{color:#d8a7b8;margin-bottom:8px}canvas{background:#241019;border:3px solid #e2603a;border-radius:10px;box-shadow:0 0 40px #000}</style></head>
+<body><h1>🔥 EMBER DECK</h1><div class="sub">Climb 8 rooms, build your deck from rewards, read enemy intents. Click a card (or press 1–5), E / button ends turn.</div>
+<canvas id="c" width="960" height="620"></canvas>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const CARDS={
+ strike:{name:'Ember Strike',cost:1,icon:'🗡️',text:'Deal 7 damage',dmg:7},
+ heavy:{name:'Coal Hammer',cost:2,icon:'🔨',text:'Deal 14 damage',dmg:14},
+ guard:{name:'Ash Guard',cost:1,icon:'🛡️',text:'Gain 8 block',block:8},
+ wall:{name:'Obsidian Wall',cost:2,icon:'🧱',text:'Gain 16 block',block:16},
+ spark:{name:'Spark Draw',cost:0,icon:'✨',text:'Draw 2 cards',draw:2},
+ venom:{name:'Cinder Venom',cost:1,icon:'🧪',text:'6 dmg + 3 poison',dmg:6,poison:3},
+ heal:{name:'Warm Hearth',cost:1,icon:'🍵',text:'Heal 6 HP',heal:6},
+ surge:{name:'Furnace Surge',cost:0,icon:'⚡',text:'Gain 1 energy',energy:1}};
+let hp=52,maxhp=52,block=0,energy=3,gold=0,room=1,deck=[],hand=[],discard=[],enemy=null,msg='Choose a card.',over=false,reward=null,seed=42;
+function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newRun(){hp=maxhp;gold=0;room=1;over=false;reward=null;
+ deck=shuffle(['strike','strike','strike','strike','guard','guard','guard','heavy','spark','venom']);
+ discard=[];hand=[];startRoom()}
+function foe(){let names=[['Ash Imp','👺',34,7],['Cinder Hound','🐺',44,9],['Kiln Golem','🗿',58,11],['Smoke Witch','🧙',52,13],
+ ['Magma Knight','♞',70,14],['Ember Dragon','🐉',92,17],['Furnace King','👑',120,20],['Heart of the Kiln','❤️‍🔥',150,23]];
+ let n=names[Math.min(room-1,7)];return{name:n[0],icon:n[1],hp:n[2],max:n[2],atk:n[3],poison:0,intent:'attack'}}
+function startRoom(){enemy=foe();block=0;energy=3;hand=[];msg='Room '+room+': '+enemy.name+' blocks the stairs. Intent: attack '+enemy.atk+'.';drawCards(5);draw()}
+function drawCards(n){for(let i=0;i<n;i++){if(!deck.length){deck=shuffle(discard);discard=[]}
+ if(deck.length)hand.push(deck.pop())}}
+function play(i){if(over||reward||i>=hand.length)return;let id=hand[i],c=CARDS[id];
+ if(c.cost>energy){msg='Not enough energy for '+c.name+'.';draw();return}
+ energy-=c.cost;hand.splice(i,1);discard.push(id);
+ if(c.dmg)enemy.hp-=c.dmg;if(c.poison)enemy.poison+=c.poison;if(c.block)block+=c.block;
+ if(c.heal)hp=Math.min(maxhp,hp+c.heal);if(c.energy)energy+=c.energy;if(c.draw)drawCards(c.draw);
+ msg=c.name+' played.';if(enemy.hp<=0)winRoom();draw()}
+function winRoom(){gold+=12+room*3;
+ if(room>=8){over=true;msg='The Kiln cools. You win with '+hp+' HP and '+gold+' gold! Click to run again.';draw();return}
+ let pool=Object.keys(CARDS);reward=[pool[Math.floor(rnd()*pool.length)],pool[Math.floor(rnd()*pool.length)],pool[Math.floor(rnd()*pool.length)]];
+ msg='Room cleared! Pick a card reward (click it), or press S to skip for +8 gold.'}
+function endTurn(){if(over||reward)return;
+ if(enemy.poison){enemy.hp-=enemy.poison;enemy.poison=Math.max(0,enemy.poison-1);
+  if(enemy.hp<=0){winRoom();draw();return}}
+ let hit=Math.max(0,enemy.atk-block);hp-=hit;block=0;
+ msg=enemy.name+' hits for '+enemy.atk+' ('+hit+' through block).';
+ discard.push(...hand);hand=[];energy=3;
+ if(hp<=0){hp=0;over=true;msg='You fall in room '+room+'. The embers remember. Click to try again.'}
+ else drawCards(5);draw()}
+function cardBox(i){return{x:70+i*168,y:420,w:150,h:180}}
+function drawCard(cx,cy,w,h,id,hot){let c=CARDS[id];
+ x.fillStyle=hot?'#5a2418':'#3a1a20';x.strokeStyle='#e8a04c';x.lineWidth=3;
+ x.beginPath();x.roundRect(cx,cy,w,h,12);x.fill();x.stroke();
+ x.fillStyle='#ffd75e';x.beginPath();x.arc(cx+22,cy+22,16,0,7);x.fill();
+ x.fillStyle='#241019';x.font='bold 20px Georgia';x.fillText(c.cost,cx+16,cy+29);
+ x.font='44px serif';x.fillText(c.icon,cx+w/2-24,cy+78);
+ x.fillStyle='#ffe9d6';x.font='bold 17px Georgia';x.textAlign='center';
+ x.fillText(c.name,cx+w/2,cy+108);x.font='15px Georgia';x.fillStyle='#d8a7b8';
+ x.fillText(c.text,cx+w/2,cy+136);x.textAlign='left'}
+function draw(){x.fillStyle='#241019';x.fillRect(0,0,960,620);
+ // room map across the top: 8 rooms ending the run
+ x.font='bold 17px Georgia';x.fillStyle='#ffe9d6';x.fillText('The Kiln Stairs',30,32);
+ for(let i=1;i<=8;i++){let mx=200+i*82;x.fillStyle=i<room?'#e2603a':i==room?'#ffd75e':'#4a2a33';
+  x.beginPath();x.arc(mx,28,17,0,7);x.fill();x.fillStyle='#241019';x.font='bold 15px Georgia';
+  x.fillText(i==8?'♛':i,mx-5,34);if(i<8){x.strokeStyle='#7a4a55';x.beginPath();x.moveTo(mx+17,28);x.lineTo(mx+65,28);x.stroke()}}
+ // hero and enemy
+ x.font='90px serif';x.fillText('🧑‍🚀',90,250);x.fillText(enemy?enemy.icon:'💀',730,250);
+ x.fillStyle='#ffe9d6';x.font='bold 22px Georgia';x.fillText('You, the Ember Keeper',60,295);
+ if(enemy){x.fillText(enemy.name,700,295);
+  x.fillStyle='#4a2a33';x.fillRect(700,310,220,20);x.fillStyle='#e2603a';
+  x.fillRect(700,310,220*Math.max(0,enemy.hp)/enemy.max,20);
+  x.fillStyle='#fff';x.font='16px Georgia';x.fillText('HP '+Math.max(0,enemy.hp)+' / '+enemy.max,760,326);
+  x.fillStyle='#ffd75e';x.font='bold 18px Georgia';
+  x.fillText('Intent: ⚔️ attack '+enemy.atk+(enemy.poison?' · ☠️ poison '+enemy.poison:''),690,360)}
+ x.fillStyle='#4a2a33';x.fillRect(60,310,220,20);x.fillStyle='#7ac74f';x.fillRect(60,310,220*hp/maxhp,20);
+ x.fillStyle='#fff';x.font='16px Georgia';x.fillText('HP '+hp+' / '+maxhp,130,326);
+ x.fillStyle='#ffe9d6';x.font='bold 20px Georgia';
+ x.fillText('⚡ Energy '+energy+' / 3    🛡️ Block '+block+'    🪙 '+gold+' gold',60,365);
+ x.fillText('🂠 Deck '+deck.length+'    🗑️ Discard '+discard.length+'    Room '+room+' / 8',560,365);
+ x.fillStyle='#ffd75e';x.font='18px Georgia';x.fillText(msg,60,398);
+ if(reward){x.fillStyle='rgba(20,8,12,.88)';x.fillRect(90,90,780,330);
+  x.fillStyle='#ffd75e';x.font='bold 30px Georgia';x.fillText('🎁 Choose your reward card',300,140);
+  reward.forEach((id,i)=>drawCard(150+i*240,170,180,210,id,true))}
+ else hand.forEach((id,i)=>{let b=cardBox(i);drawCard(b.x,b.y,b.w,b.h,id,CARDS[id].cost<=energy);
+  x.fillStyle='#b9c4e8';x.font='14px Georgia';x.fillText('['+(i+1)+']',b.x+62,b.y+198)});
+ x.fillStyle=reward?'#555':'#e2603a';x.beginPath();x.roundRect(800,470,140,54,10);x.fill();
+ x.fillStyle='#fff';x.font='bold 19px Georgia';x.fillText('End turn ⏭',822,504);
+ if(over){x.fillStyle='rgba(20,8,12,.85)';x.fillRect(180,150,600,200);
+  x.fillStyle='#ffd75e';x.font='bold 38px Georgia';x.fillText(hp>0?'🏆 Run complete!':'💀 Run over',320,230);
+  x.fillStyle='#fff';x.font='20px Georgia';x.fillText(msg,220,280)}}
+cv.onclick=e=>{let r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*960/r.width,my=(e.clientY-r.top)*620/r.height;
+ if(over){newRun();return}
+ if(reward){reward.forEach((id,i)=>{if(mx>150+i*240&&mx<330+i*240&&my>170&&my<380){
+   discard.push(id);reward=null;room++;hp=Math.min(maxhp,hp+4);startRoom()}});return}
+ if(mx>800&&my>470&&my<524){endTurn();return}
+ hand.forEach((id,i)=>{let b=cardBox(i);if(mx>b.x&&mx<b.x+b.w&&my>b.y&&my<b.y+b.h)play(i)})};
+addEventListener('keydown',e=>{if(e.key>='1'&&e.key<='5')play(+e.key-1);
+ if(e.key.toLowerCase()=='e')endTurn();
+ if(e.key.toLowerCase()=='s'&&reward){gold+=8;reward=null;room++;startRoom()}});
+newRun();
+let shot=new URLSearchParams(location.search).get('shot');
+if(shot=='play'){room=3;startRoom();hp=41;gold=57;block=8;energy=2;enemy.hp=29;enemy.poison=3;msg='Cinder Venom ticks. The Kiln Golem winds up a heavy swing.';draw()}
+if(shot=='end'){room=8;startRoom();hp=23;gold=164;enemy.hp=18;reward=['heavy','heal','surge'];
+ msg='Room cleared! Pick a card reward, or press S to skip for +8 gold.';draw()}
+</script></body></html>
