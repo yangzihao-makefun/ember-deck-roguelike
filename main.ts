@@ -1,27 +1,26 @@
-// Ember Deck — hand-in script (Node 22, standard library only).
-// The game itself is game/index.html: one self-contained page, keyboard
-// and mouse, no network. This file stages the entry for judging: it
-// copies game/ and screenshots/ into the output folder and writes
-// dossier.json with the vendored make.fun helper.
-// Local dry run: MAKEFUN_OUTPUT_DIR=out node main.ts
-
-// Revised: reward draft and intent display live in game/index.html.
+// Ember Deck hand-in, written for the deckbuilder bounty.
+// Play lives in game/index.html: eight kiln rooms, a five-card
+// hand, an energy counter, enemy attack intents, block, poison
+// and a reward draft after every cleared room.
+// This script only stages files for the judge: it mirrors
+// game/ and screenshots/ into the output directory and asks
+// the vendored helper to summarise them as dossier.json.
+// Try it locally with MAKEFUN_OUTPUT_DIR=out node main.ts
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(outputDir, { recursive: true });
-cpSync(join(repoRoot, 'game'), join(outputDir, 'game'), { recursive: true });
-mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
-if (existsSync(join(repoRoot, 'screenshots'))) {
-  cpSync(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'), { recursive: true });
+mkdirSync(outDir, { recursive: true });
+cpSync(join(here, 'game'), join(outDir, 'game'), { recursive: true });
+mkdirSync(join(outDir, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) {
+  cpSync(join(here, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
 }
 
-// Dossier limits matching the kit starter.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -31,10 +30,10 @@ const caps: DossierCaps = {
 };
 
 try {
-  writeFileSync(join(outputDir, 'dossier.json'), buildDossier(outputDir, caps));
-  console.log('dossier.json written to ' + outputDir);
+  writeFileSync(join(outDir, 'dossier.json'), buildDossier(outDir, caps));
+  console.log('Ember Deck dossier written to ' + outDir);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  console.error('main.ts: no dossier.json written: ' + err.message);
+  console.error('Ember Deck: no dossier written: ' + err.message);
   process.exitCode = 1;
 }
